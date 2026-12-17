@@ -7,10 +7,12 @@ signal joystick_released
 
 @export var joystick_radius: float = 65.0
 @export var dead_zone: float = 0.25
+@export var movement_interval: float = 0.18
 
 var is_pressed: bool = false
 var current_direction: Vector2i = Vector2i.ZERO
 var knob_position: Vector2 = Vector2.ZERO
+var movement_timer: float = 0.0
 
 
 func _ready() -> void:
@@ -20,10 +22,22 @@ func _ready() -> void:
 	queue_redraw()
 
 
+func _process(delta: float) -> void:
+	if not is_pressed or current_direction == Vector2i.ZERO:
+		return
+
+	movement_timer -= delta
+
+	if movement_timer <= 0.0:
+		direction_changed.emit(current_direction)
+		movement_timer = movement_interval
+
+
 func _gui_input(event: InputEvent) -> void:
 	if event is InputEventScreenTouch:
 		if event.pressed:
 			is_pressed = true
+			movement_timer = 0.0
 			_update_joystick(event.position)
 		else:
 			_release_joystick()
@@ -36,6 +50,7 @@ func _gui_input(event: InputEvent) -> void:
 		if event.button_index == MOUSE_BUTTON_LEFT:
 			if event.pressed:
 				is_pressed = true
+				movement_timer = 0.0
 				_update_joystick(event.position)
 			else:
 				_release_joystick()
@@ -54,15 +69,17 @@ func _update_joystick(pointer: Vector2) -> void:
 	knob_position = center + offset
 
 	var normalized: Vector2 = offset / joystick_radius
+	var new_direction := Vector2i.ZERO
 
-	if normalized.length() < dead_zone:
-		current_direction = Vector2i.ZERO
-	else:
-		current_direction = Vector2i(
+	if normalized.length() >= dead_zone:
+		new_direction = Vector2i(
 			roundi(normalized.x),
 			roundi(normalized.y)
 		)
 
+	if new_direction != current_direction:
+		current_direction = new_direction
+		movement_timer = 0.0
 		direction_changed.emit(current_direction)
 
 	queue_redraw()
@@ -71,6 +88,7 @@ func _update_joystick(pointer: Vector2) -> void:
 func _release_joystick() -> void:
 	is_pressed = false
 	current_direction = Vector2i.ZERO
+	movement_timer = 0.0
 	knob_position = size / 2.0
 
 	direction_changed.emit(Vector2i.ZERO)

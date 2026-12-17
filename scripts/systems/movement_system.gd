@@ -2,53 +2,86 @@
 class_name MovementSystem
 extends Node
 
+signal movement_started(character: Node, destination: Vector2i)
+signal movement_blocked(character: Node, destination: Vector2i)
+
 var grid: IsometricGrid
 var collision_system: CollisionSystem
 
 
 func setup(
-    grid_reference: IsometricGrid,
-    collision_reference: CollisionSystem
+	grid_reference: IsometricGrid,
+	collision_reference: CollisionSystem
 ) -> void:
-    grid = grid_reference
-    collision_system = collision_reference
+	grid = grid_reference
+	collision_system = collision_reference
 
 
 func move_body(
-    body: AfterYouPlayer,
-    direction: Vector2i
+	body: AfterYouPlayer,
+	direction: Vector2i
 ) -> bool:
-    if body == null or grid == null:
-        return false
+	if body == null or grid == null:
+		return false
 
-    var destination: Vector2i = body.current_cell + direction
+	if body.is_moving:
+		return false
 
-    if not can_move(destination):
-        return false
-
-    return body.move_to(destination)
+	return _move_character(body, direction)
 
 
 func move_shadow(
-    shadow: AfterYouShadow,
-    direction: Vector2i
+	shadow: AfterYouShadow,
+	direction: Vector2i
 ) -> bool:
-    if shadow == null or grid == null:
-        return false
+	if shadow == null or grid == null:
+		return false
 
-    if not shadow.is_active:
-        return false
+	if not shadow.is_active or shadow.is_moving:
+		return false
 
-    var destination: Vector2i = shadow.current_cell + direction
-
-    if not can_move(destination):
-        return false
-
-    return shadow.move_direction(direction)
+	return _move_character(shadow, direction)
 
 
-func can_move(cell: Vector2i) -> bool:
-    if collision_system == null:
-        return grid != null and grid.is_inside(cell)
+func _move_character(
+	character: Node,
+	direction: Vector2i
+) -> bool:
+	if direction == Vector2i.ZERO:
+		return false
 
-    return collision_system.can_move_to(cell, grid)
+	var destination: Vector2i = (
+		character.current_cell + direction
+	)
+
+	if not grid.is_inside(destination):
+		movement_blocked.emit(character, destination)
+		return false
+
+	if collision_system != null:
+		if not collision_system.can_move_to(destination):
+			movement_blocked.emit(character, destination)
+			return false
+
+	var success: bool = false
+
+	if character is AfterYouPlayer:
+		success = character.move_to(destination)
+
+	elif character is AfterYouShadow:
+		success = character.move_direction(direction)
+
+	if success:
+		movement_started.emit(character, destination)
+
+	return success
+
+
+func can_move_to(cell: Vector2i) -> bool:
+	if grid == null or not grid.is_inside(cell):
+		return false
+
+	if collision_system == null:
+		return true
+
+	return collision_system.can_move_to(cell)

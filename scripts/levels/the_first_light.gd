@@ -11,6 +11,7 @@ const EXIT_COLOR := Color(0.20, 0.75, 0.68, 1.0)
 
 var grid: IsometricGrid
 var runtime: LevelRuntime
+var mobile_controls: MobileControls
 
 var exit_cell: Vector2i = Vector2i(9, 7)
 var level_completed: bool = false
@@ -21,11 +22,7 @@ func _ready() -> void:
 
 
 func _initialize_level() -> void:
-	grid = IsometricGrid.new(
-		GRID_WIDTH,
-		GRID_HEIGHT
-	)
-
+	grid = IsometricGrid.new(GRID_WIDTH, GRID_HEIGHT)
 	grid.set_origin(
 		Vector2(
 			get_viewport_rect().size.x / 2.0,
@@ -45,7 +42,34 @@ func _initialize_level() -> void:
 		_on_body_moved
 	)
 
+	_create_mobile_controls()
 	queue_redraw()
+
+
+func _create_mobile_controls() -> void:
+	mobile_controls = MobileControls.new()
+	mobile_controls.name = "MobileControls"
+	add_child(mobile_controls)
+
+	mobile_controls.joystick.direction_changed.connect(
+		_on_joystick_direction_changed
+	)
+
+	mobile_controls.switch_requested.connect(
+		_on_switch_requested
+	)
+
+	mobile_controls.loop_requested.connect(
+		_on_loop_requested
+	)
+
+	mobile_controls.interact_requested.connect(
+		_on_interact_requested
+	)
+
+	mobile_controls.pause_requested.connect(
+		_on_pause_requested
+	)
 
 
 func _draw() -> void:
@@ -59,8 +83,7 @@ func _draw() -> void:
 func _draw_floor() -> void:
 	for x in range(GRID_WIDTH):
 		for y in range(GRID_HEIGHT):
-			var cell := Vector2i(x, y)
-			var center := grid.map_to_screen(cell)
+			var center := grid.map_to_screen(Vector2i(x, y))
 
 			var points := PackedVector2Array([
 				center + Vector2(0, -16),
@@ -75,15 +98,13 @@ func _draw_floor() -> void:
 				else FLOOR_ALT_COLOR
 			)
 
-			draw_colored_polygon(
-				points,
-				tile_color
-			)
+			draw_colored_polygon(points, tile_color)
+
+			var outline := points.duplicate()
+			outline.append(points[0])
 
 			draw_polyline(
-				points + PackedVector2Array([
-					points[0]
-				]),
+				outline,
 				GRID_LINE_COLOR,
 				1.0
 			)
@@ -99,46 +120,39 @@ func _draw_exit() -> void:
 		center + Vector2(-26, 0)
 	])
 
-	draw_colored_polygon(
-		points,
-		EXIT_COLOR
-	)
+	draw_colored_polygon(points, EXIT_COLOR)
 
 
-func _unhandled_input(event: InputEvent) -> void:
+func _on_joystick_direction_changed(direction: Vector2i) -> void:
 	if runtime == null or level_completed:
 		return
 
-	if event is InputEventKey and event.pressed and not event.echo:
-		match event.keycode:
-			KEY_UP, KEY_W:
-				runtime.move_active_character(
-					Vector2i(0, -1)
-				)
+	if direction == Vector2i.ZERO:
+		return
 
-			KEY_DOWN, KEY_S:
-				runtime.move_active_character(
-					Vector2i(0, 1)
-				)
+	var grid_direction := Vector2i(
+		-direction.y,
+		direction.x
+	)
 
-			KEY_LEFT, KEY_A:
-				runtime.move_active_character(
-					Vector2i(-1, 0)
-				)
+	runtime.move_active_character(grid_direction)
 
-			KEY_RIGHT, KEY_D:
-				runtime.move_active_character(
-					Vector2i(1, 0)
-				)
 
-			KEY_SPACE:
-				runtime.switch_character()
+func _on_switch_requested() -> void:
+	if runtime != null and not level_completed:
+		runtime.switch_character()
 
-			KEY_R:
-				runtime.return_to_body()
 
-			KEY_ESCAPE:
-				runtime.reset_runtime()
+func _on_loop_requested() -> void:
+	print("ECHO LOOP: SYSTEM NOT CONNECTED YET")
+
+
+func _on_interact_requested() -> void:
+	print("INTERACTION: SYSTEM NOT CONNECTED YET")
+
+
+func _on_pause_requested() -> void:
+	print("PAUSE: MENU CONNECTION PENDING")
 
 
 func _on_character_switched(_is_shadow: bool) -> void:
@@ -160,5 +174,8 @@ func complete_level() -> void:
 
 func reset_level() -> void:
 	level_completed = false
-	runtime.reset_runtime()
+
+	if runtime != null:
+		runtime.reset_runtime()
+
 	queue_redraw()

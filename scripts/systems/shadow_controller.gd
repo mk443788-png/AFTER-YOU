@@ -21,9 +21,12 @@ func setup(
     shadow = shadow_reference
     energy_system = energy_reference
 
-    energy_system.shadow_forced_return.connect(
+    if not energy_system.shadow_forced_return.is_connected(
         _on_energy_depleted
-    )
+    ):
+        energy_system.shadow_forced_return.connect(
+            _on_energy_depleted
+        )
 
 
 func switch_control() -> bool:
@@ -82,3 +85,8 @@ func get_active_character() -> Node:
 
 func is_shadow_controlled() -> bool:
     return controlling_shadow
+
+
+func update_body_position(cell: Vector2i) -> void:
+    if shadow != null:
+        shadow.update_body_position(cell)

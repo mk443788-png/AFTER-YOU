@@ -12,6 +12,7 @@ const EXIT_COLOR := Color(0.20, 0.75, 0.68, 1.0)
 var grid: IsometricGrid
 var runtime: LevelRuntime
 var mobile_controls: MobileControls
+var camera_controller: CameraController
 
 var exit_cell: Vector2i = Vector2i(9, 7)
 var level_completed: bool = false
@@ -42,8 +43,21 @@ func _initialize_level() -> void:
 		_on_body_moved
 	)
 
+	_create_camera()
 	_create_mobile_controls()
+
 	queue_redraw()
+
+
+func _create_camera() -> void:
+	camera_controller = CameraController.new()
+	camera_controller.name = "CameraController"
+	add_child(camera_controller)
+
+	camera_controller.enabled = true
+	camera_controller.position_smoothing_enabled = false
+
+	camera_controller.set_target(runtime.body)
 
 
 func _create_mobile_controls() -> void:
@@ -52,32 +66,7 @@ func _create_mobile_controls() -> void:
 	add_child(mobile_controls)
 
 	mobile_controls.joystick.direction_changed.connect(
-		
-func _on_joystick_direction_changed(direction: Vector2i) -> void:
-	if runtime == null or level_completed:
-		return
-
-	if direction == Vector2i.ZERO:
-		return
-
-	var grid_x: float = (
-		float(direction.x) + float(direction.y)
-	)
-
-	var grid_y: float = (
-		float(direction.y) - float(direction.x)
-	)
-
-	var grid_direction := Vector2i.ZERO
-
-	if absf(grid_x) >= absf(grid_y):
-		grid_direction.x = 1 if grid_x > 0.0 else -1
-	else:
-		grid_direction.y = 1 if grid_y > 0.0 else -1
-
-	if grid_direction != Vector2i.ZERO:
-		runtime.move_active_character(grid_direction)
-
+		_on_joystick_direction_changed
 	)
 
 	mobile_controls.switch_requested.connect(
@@ -155,33 +144,44 @@ func _on_joystick_direction_changed(direction: Vector2i) -> void:
 	if direction == Vector2i.ZERO:
 		return
 
-	var grid_direction := Vector2i(
-		-direction.y,
-		direction.x
-	)
+	var grid_x: float = float(direction.x + direction.y)
+	var grid_y: float = float(direction.y - direction.x)
 
-	runtime.move_active_character(grid_direction)
+	var grid_direction := Vector2i.ZERO
+
+	if absf(grid_x) >= absf(grid_y):
+		grid_direction.x = 1 if grid_x > 0.0 else -1
+	else:
+		grid_direction.y = 1 if grid_y > 0.0 else -1
+
+	if grid_direction != Vector2i.ZERO:
+		runtime.move_active_character(grid_direction)
 
 
 func _on_switch_requested() -> void:
-	if runtime != null and not level_completed:
-		runtime.switch_character()
+	if runtime == null or level_completed:
+		return
+
+	runtime.switch_character()
 
 
 func _on_loop_requested() -> void:
-	print("ECHO LOOP: SYSTEM NOT CONNECTED YET")
+	print("ECHO LOOP: CONNECTION PENDING")
 
 
 func _on_interact_requested() -> void:
-	print("INTERACTION: SYSTEM NOT CONNECTED YET")
+	print("INTERACTION: CONNECTION PENDING")
 
 
 func _on_pause_requested() -> void:
-	print("PAUSE: MENU CONNECTION PENDING")
+	print("PAUSE: CONNECTION PENDING")
 
 
-func _on_character_switched(_is_shadow: bool) -> void:
-	queue_redraw()
+func _on_character_switched(is_shadow: bool) -> void:
+	if is_shadow:
+		camera_controller.set_target(runtime.shadow)
+	else:
+		camera_controller.set_target(runtime.body)
 
 
 func _on_body_moved(cell: Vector2i) -> void:
@@ -199,8 +199,7 @@ func complete_level() -> void:
 
 func reset_level() -> void:
 	level_completed = false
-
-	if runtime != null:
-		runtime.reset_runtime()
-
+	runtime.reset_runtime()
+	camera_controller.set_target(runtime.body)
+	camera_controller.snap_to_target()
 	queue_redraw()

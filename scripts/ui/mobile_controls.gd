@@ -23,7 +23,6 @@ func _ready() -> void:
 func _create_joystick() -> void:
 	joystick = VirtualJoystick.new()
 	joystick.name = "VirtualJoystick"
-
 	add_child(joystick)
 
 	joystick.anchor_left = 0.0
@@ -32,17 +31,19 @@ func _create_joystick() -> void:
 	joystick.anchor_bottom = 1.0
 
 	joystick.offset_left = 25.0
-	joystick.offset_top = -190.0
+	joystick.offset_top = -195.0
 	joystick.offset_right = 195.0
-	joystick.offset_bottom = -20.0
+	joystick.offset_bottom = -25.0
+
+	joystick.custom_minimum_size = Vector2(170, 170)
 
 
 func _create_action_buttons() -> void:
 	pause_button = _create_button(
 		"II",
+		false,
 		Vector2(25, 25),
-		Vector2(55, 45),
-		false
+		Vector2(55, 45)
 	)
 	pause_button.pressed.connect(
 		func(): pause_requested.emit()
@@ -50,9 +51,9 @@ func _create_action_buttons() -> void:
 
 	switch_button = _create_button(
 		"SWITCH",
-		Vector2(-120, 85),
-		Vector2(105, 48),
-		true
+		true,
+		Vector2(-125, -155),
+		Vector2(110, 48)
 	)
 	switch_button.pressed.connect(
 		func(): switch_requested.emit()
@@ -60,9 +61,9 @@ func _create_action_buttons() -> void:
 
 	loop_button = _create_button(
 		"LOOP",
-		Vector2(-120, 145),
-		Vector2(105, 48),
-		true
+		true,
+		Vector2(-125, -98),
+		Vector2(110, 48)
 	)
 	loop_button.pressed.connect(
 		func(): loop_requested.emit()
@@ -70,9 +71,9 @@ func _create_action_buttons() -> void:
 
 	interact_button = _create_button(
 		"INTERACT",
-		Vector2(-135, -95),
-		Vector2(120, 55),
-		true
+		true,
+		Vector2(-135, -45),
+		Vector2(120, 48)
 	)
 	interact_button.pressed.connect(
 		func(): interact_requested.emit()
@@ -81,20 +82,22 @@ func _create_action_buttons() -> void:
 
 func _create_button(
 	button_text: String,
+	attach_right: bool,
 	offset: Vector2,
-	button_size: Vector2,
-	anchor_right: bool
+	button_size: Vector2
 ) -> Button:
 	var button := Button.new()
 
 	button.text = button_text
+	button.custom_minimum_size = button_size
 	button.size = button_size
+
 	button.add_theme_font_size_override(
 		"font_size",
 		14
 	)
 
-	if anchor_right:
+	if attach_right:
 		button.anchor_left = 1.0
 		button.anchor_right = 1.0
 		button.anchor_top = 1.0

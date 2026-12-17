@@ -31,6 +31,14 @@ func setup(
         global_position = grid.map_to_screen(current_cell)
 
 
+func setup_if_needed() -> bool:
+    if grid == null:
+        return false
+
+    global_position = grid.map_to_screen(current_cell)
+    return true
+
+
 func activate() -> bool:
     if grid == null or is_active:
         return false
@@ -114,7 +122,6 @@ func _draw() -> void:
     if not is_active:
         return
 
-    # Geçici gölge görünümü.
     draw_circle(
         Vector2(0, -18),
         11.0,

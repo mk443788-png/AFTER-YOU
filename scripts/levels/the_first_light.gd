@@ -52,7 +52,32 @@ func _create_mobile_controls() -> void:
 	add_child(mobile_controls)
 
 	mobile_controls.joystick.direction_changed.connect(
-		_on_joystick_direction_changed
+		
+func _on_joystick_direction_changed(direction: Vector2i) -> void:
+	if runtime == null or level_completed:
+		return
+
+	if direction == Vector2i.ZERO:
+		return
+
+	var grid_x: float = (
+		float(direction.x) + float(direction.y)
+	)
+
+	var grid_y: float = (
+		float(direction.y) - float(direction.x)
+	)
+
+	var grid_direction := Vector2i.ZERO
+
+	if absf(grid_x) >= absf(grid_y):
+		grid_direction.x = 1 if grid_x > 0.0 else -1
+	else:
+		grid_direction.y = 1 if grid_y > 0.0 else -1
+
+	if grid_direction != Vector2i.ZERO:
+		runtime.move_active_character(grid_direction)
+
 	)
 
 	mobile_controls.switch_requested.connect(

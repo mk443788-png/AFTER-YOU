@@ -5,85 +5,111 @@ extends Control
 signal direction_changed(direction: Vector2i)
 signal joystick_released
 
-@export var joystick_radius: float = 70.0
+@export var joystick_radius: float = 65.0
 @export var dead_zone: float = 0.25
 
-var touch_index: int = -1
-var joystick_direction: Vector2i = Vector2i.ZERO
+var is_pressed: bool = false
+var current_direction: Vector2i = Vector2i.ZERO
 var knob_position: Vector2 = Vector2.ZERO
 
 
 func _ready() -> void:
-    custom_minimum_size = Vector2(
-        joystick_radius * 2.0,
-        joystick_radius * 2.0
-    )
-
-    knob_position = size / 2.0
+	custom_minimum_size = Vector2(170, 170)
+	mouse_filter = Control.MOUSE_FILTER_STOP
+	knob_position = size / 2.0
+	queue_redraw()
 
 
 func _gui_input(event: InputEvent) -> void:
-    if event is InputEventScreenTouch:
-        if event.pressed and touch_index == -1:
-            touch_index = event.index
-            update_joystick(event.position)
+	if event is InputEventScreenTouch:
+		if event.pressed:
+			is_pressed = true
+			_update_joystick(event.position)
+		else:
+			_release_joystick()
 
-        elif not event.pressed and event.index == touch_index:
-            release_joystick()
+	elif event is InputEventScreenDrag:
+		if is_pressed:
+			_update_joystick(event.position)
 
-    elif event is InputEventScreenDrag:
-        if event.index == touch_index:
-            update_joystick(event.position)
+	elif event is InputEventMouseButton:
+		if event.button_index == MOUSE_BUTTON_LEFT:
+			if event.pressed:
+				is_pressed = true
+				_update_joystick(event.position)
+			else:
+				_release_joystick()
 
-
-func update_joystick(position: Vector2) -> void:
-    var center: Vector2 = size / 2.0
-    var offset: Vector2 = position - center
-
-    if offset.length() > joystick_radius:
-        offset = offset.normalized() * joystick_radius
-
-    knob_position = center + offset
-
-    var normalized: Vector2 = offset / joystick_radius
-
-    var new_direction := Vector2i.ZERO
-
-    if normalized.length() >= dead_zone:
-        if absf(normalized.x) > absf(normalized.y):
-            new_direction.x = 1 if normalized.x > 0 else -1
-        else:
-            new_direction.y = 1 if normalized.y > 0 else -1
-
-    if new_direction != joystick_direction:
-        joystick_direction = new_direction
-        direction_changed.emit(joystick_direction)
-
-    queue_redraw()
+	elif event is InputEventMouseMotion and is_pressed:
+		_update_joystick(event.position)
 
 
-func release_joystick() -> void:
-    touch_index = -1
-    joystick_direction = Vector2i.ZERO
-    knob_position = size / 2.0
+func _update_joystick(pointer: Vector2) -> void:
+	var center: Vector2 = size / 2.0
+	var offset: Vector2 = pointer - center
 
-    joystick_released.emit()
-    direction_changed.emit(Vector2i.ZERO)
+	if offset.length() > joystick_radius:
+		offset = offset.normalized() * joystick_radius
 
-    queue_redraw()
+	knob_position = center + offset
+
+	var normalized: Vector2 = offset / joystick_radius
+
+	if normalized.length() < dead_zone:
+		current_direction = Vector2i.ZERO
+	else:
+		current_direction = Vector2i(
+			roundi(normalized.x),
+			roundi(normalized.y)
+		)
+
+		direction_changed.emit(current_direction)
+
+	queue_redraw()
+
+
+func _release_joystick() -> void:
+	is_pressed = false
+	current_direction = Vector2i.ZERO
+	knob_position = size / 2.0
+
+	direction_changed.emit(Vector2i.ZERO)
+	joystick_released.emit()
+
+	queue_redraw()
 
 
 func _draw() -> void:
-    var center: Vector2 = size / 2.0
+	var center: Vector2 = size / 2.0
 
-    draw_circle(
-        center,
-        joystick_radius,
-        Color(0.12, 0.16, 0.2, 0.55)
-    )
+	draw_circle(
+		center,
+		joystick_radius,
+		Color(0.08, 0.11, 0.14, 0.65)
+	)
 
-    draw_circle(
-        knob_position,
-        joystick_radius * 0.35,
-        Color(0.55, 0.75, 0.8, 0.8)
-    )
+	draw_arc(
+		center,
+		joystick_radius,
+		0.0,
+		TAU,
+		64,
+		Color(0.45, 0.65, 0.70, 0.8),
+		2.0
+	)
+
+	draw_circle(
+		knob_position,
+		27.0,
+		Color(0.35, 0.75, 0.78, 0.95)
+	)
+
+	draw_arc(
+		knob_position,
+		27.0,
+		0.0,
+		TAU,
+		48,
+		Color(0.75, 0.95, 0.95, 1.0),
+		2.0
+	)

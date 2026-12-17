@@ -13,6 +13,7 @@ var grid: IsometricGrid
 var runtime: LevelRuntime
 var mobile_controls: MobileControls
 var camera_controller: CameraController
+var hud: GameHUD
 
 var exit_cell: Vector2i = Vector2i(9, 7)
 var level_completed: bool = false
@@ -43,8 +44,13 @@ func _initialize_level() -> void:
 		_on_body_moved
 	)
 
+	runtime.energy_system.energy_changed.connect(
+		_on_energy_changed
+	)
+
 	_create_camera()
 	_create_mobile_controls()
+	_create_hud()
 
 	queue_redraw()
 
@@ -55,8 +61,6 @@ func _create_camera() -> void:
 	add_child(camera_controller)
 
 	camera_controller.enabled = true
-	camera_controller.position_smoothing_enabled = false
-
 	camera_controller.set_target(runtime.body)
 
 
@@ -84,6 +88,20 @@ func _create_mobile_controls() -> void:
 	mobile_controls.pause_requested.connect(
 		_on_pause_requested
 	)
+
+
+func _create_hud() -> void:
+	var hud_layer := CanvasLayer.new()
+	hud_layer.name = "HUDLayer"
+	add_child(hud_layer)
+
+	hud = GameHUD.new()
+	hud.name = "GameHUD"
+	hud_layer.add_child(hud)
+
+	hud.set_level_title("THE FIRST LIGHT")
+	hud.set_energy(100.0, 100.0)
+	hud.set_shadow_mode(false)
 
 
 func _draw() -> void:
@@ -178,10 +196,19 @@ func _on_pause_requested() -> void:
 
 
 func _on_character_switched(is_shadow: bool) -> void:
+	hud.set_shadow_mode(is_shadow)
+
 	if is_shadow:
 		camera_controller.set_target(runtime.shadow)
 	else:
 		camera_controller.set_target(runtime.body)
+
+
+func _on_energy_changed(
+	current: float,
+	maximum: float
+) -> void:
+	hud.set_energy(current, maximum)
 
 
 func _on_body_moved(cell: Vector2i) -> void:
@@ -202,4 +229,6 @@ func reset_level() -> void:
 	runtime.reset_runtime()
 	camera_controller.set_target(runtime.body)
 	camera_controller.snap_to_target()
+	hud.set_energy(100.0, 100.0)
+	hud.set_shadow_mode(false)
 	queue_redraw()

@@ -9,24 +9,24 @@ signal loop_requested
 signal pause_requested
 
 
-func request_move(direction: Vector2i) -> void:
-    if direction == Vector2i.ZERO:
-        return
+func request_movement(direction: Vector2i) -> void:
+	if direction == Vector2i.ZERO:
+		return
 
-    movement_requested.emit(direction)
+	movement_requested.emit(direction)
 
 
 func request_interact() -> void:
-    interact_requested.emit()
+	interact_requested.emit()
 
 
 func request_switch() -> void:
-    switch_requested.emit()
+	switch_requested.emit()
 
 
 func request_loop() -> void:
-    loop_requested.emit()
+	loop_requested.emit()
 
 
 func request_pause() -> void:
-    pause_requested.emit()
+	pause_requested.emit()

@@ -13,14 +13,17 @@ const MINIMUM_DEPLOY_ENERGY: float = 25.0
 
 var current_energy: float = MAX_ENERGY
 var shadow_active: bool = false
+var shadow_moving: bool = false
 var fast_movement: bool = false
 
 
 func _process(delta: float) -> void:
     if shadow_active:
-        consume_energy(delta)
-    else:
-        regenerate_energy(delta)
+        if shadow_moving:
+            consume_energy(delta)
+        return
+
+    regenerate_energy(delta)
 
 
 func consume_energy(delta: float) -> void:
@@ -35,6 +38,7 @@ func consume_energy(delta: float) -> void:
 
     if current_energy <= 0.0:
         shadow_active = false
+        shadow_moving = false
         fast_movement = false
         shadow_forced_return.emit()
 
@@ -63,14 +67,20 @@ func deploy_shadow() -> bool:
         return false
 
     shadow_active = true
+    shadow_moving = false
     fast_movement = false
-
     return true
 
 
 func return_shadow() -> void:
     shadow_active = false
+    shadow_moving = false
     fast_movement = false
+
+
+func set_shadow_moving(moving: bool) -> void:
+    if shadow_active:
+        shadow_moving = moving
 
 
 func set_fast_movement(enabled: bool) -> void:
@@ -85,6 +95,6 @@ func get_energy_ratio() -> float:
 func reset_energy() -> void:
     current_energy = MAX_ENERGY
     shadow_active = false
+    shadow_moving = false
     fast_movement = false
-
     energy_changed.emit(current_energy, MAX_ENERGY)

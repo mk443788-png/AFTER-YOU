@@ -4,119 +4,161 @@ extends Node2D
 const GRID_WIDTH: int = 12
 const GRID_HEIGHT: int = 10
 
-const TILE_WIDTH: float = 64.0
-const TILE_HEIGHT: float = 32.0
-
-const FLOOR_COLOR: Color = Color(0.12, 0.16, 0.19, 1.0)
-const GRID_COLOR: Color = Color(0.30, 0.36, 0.39, 0.65)
-const EXIT_COLOR: Color = Color(0.55, 0.82, 0.75, 1.0)
+const FLOOR_COLOR := Color(0.12, 0.16, 0.19, 1.0)
+const FLOOR_ALT_COLOR := Color(0.15, 0.19, 0.22, 1.0)
+const GRID_LINE_COLOR := Color(0.28, 0.34, 0.37, 0.65)
+const EXIT_COLOR := Color(0.20, 0.75, 0.68, 1.0)
 
 var grid: IsometricGrid
-var player_cell: Vector2i = Vector2i(2, 2)
-var exit_cell: Vector2i = Vector2i(9, 7)
+var runtime: LevelRuntime
 
+var exit_cell: Vector2i = Vector2i(9, 7)
 var level_completed: bool = false
 
 
 func _ready() -> void:
-    grid = IsometricGrid.new(GRID_WIDTH, GRID_HEIGHT)
+	_initialize_level()
 
-    grid.set_origin(
-        Vector2(
-            get_viewport_rect().size.x / 2.0,
-            130.0
-        )
-    )
 
-    queue_redraw()
+func _initialize_level() -> void:
+	grid = IsometricGrid.new(
+		GRID_WIDTH,
+		GRID_HEIGHT
+	)
+
+	grid.set_origin(
+		Vector2(
+			get_viewport_rect().size.x / 2.0,
+			130.0
+		)
+	)
+
+	runtime = LevelRuntime.new()
+	runtime.name = "LevelRuntime"
+	add_child(runtime)
+
+	runtime.character_switched.connect(
+		_on_character_switched
+	)
+
+	runtime.body_moved.connect(
+		_on_body_moved
+	)
+
+	queue_redraw()
 
 
 func _draw() -> void:
-    draw_floor()
-    draw_exit()
-    draw_player()
+	if grid == null:
+		return
+
+	_draw_floor()
+	_draw_exit()
 
 
-func draw_floor() -> void:
-    for x in range(GRID_WIDTH):
-        for y in range(GRID_HEIGHT):
-            var cell := Vector2i(x, y)
-            var center: Vector2 = grid.map_to_screen(cell)
+func _draw_floor() -> void:
+	for x in range(GRID_WIDTH):
+		for y in range(GRID_HEIGHT):
+			var cell := Vector2i(x, y)
+			var center := grid.map_to_screen(cell)
 
-            var points := PackedVector2Array([
-                center + Vector2(0, -TILE_HEIGHT / 2.0),
-                center + Vector2(TILE_WIDTH / 2.0, 0),
-                center + Vector2(0, TILE_HEIGHT / 2.0),
-                center + Vector2(-TILE_WIDTH / 2.0, 0)
-            ])
+			var points := PackedVector2Array([
+				center + Vector2(0, -16),
+				center + Vector2(32, 0),
+				center + Vector2(0, 16),
+				center + Vector2(-32, 0)
+			])
 
-            draw_colored_polygon(points, FLOOR_COLOR)
-            draw_polyline(
-                PackedVector2Array([
-                    points[0],
-                    points[1],
-                    points[2],
-                    points[3],
-                    points[0]
-                ]),
-                GRID_COLOR,
-                1.0
-            )
+			var tile_color: Color = (
+				FLOOR_COLOR
+				if (x + y) % 2 == 0
+				else FLOOR_ALT_COLOR
+			)
 
+			draw_colored_polygon(
+				points,
+				tile_color
+			)
 
-func draw_exit() -> void:
-    var center: Vector2 = grid.map_to_screen(exit_cell)
-
-    var points := PackedVector2Array([
-        center + Vector2(0, -12),
-        center + Vector2(20, 0),
-        center + Vector2(0, 12),
-        center + Vector2(-20, 0)
-    ])
-
-    draw_colored_polygon(points, EXIT_COLOR)
+			draw_polyline(
+				points + PackedVector2Array([
+					points[0]
+				]),
+				GRID_LINE_COLOR,
+				1.0
+			)
 
 
-func draw_player() -> void:
-    var center: Vector2 = grid.map_to_screen(player_cell)
+func _draw_exit() -> void:
+	var center := grid.map_to_screen(exit_cell)
 
-    draw_circle(
-        center + Vector2(0, -18),
-        9.0,
-        Color(0.86, 0.88, 0.84, 1.0)
-    )
+	var points := PackedVector2Array([
+		center + Vector2(0, -13),
+		center + Vector2(26, 0),
+		center + Vector2(0, 13),
+		center + Vector2(-26, 0)
+	])
 
-    draw_line(
-        center + Vector2(0, -8),
-        center + Vector2(0, 13),
-        Color(0.86, 0.88, 0.84, 1.0),
-        5.0
-    )
+	draw_colored_polygon(
+		points,
+		EXIT_COLOR
+	)
 
 
-func move_player(direction: Vector2i) -> void:
-    if level_completed:
-        return
+func _unhandled_input(event: InputEvent) -> void:
+	if runtime == null or level_completed:
+		return
 
-    var target_cell: Vector2i = player_cell + direction
+	if event is InputEventKey and event.pressed and not event.echo:
+		match event.keycode:
+			KEY_UP, KEY_W:
+				runtime.move_active_character(
+					Vector2i(0, -1)
+				)
 
-    if not grid.is_inside(target_cell):
-        return
+			KEY_DOWN, KEY_S:
+				runtime.move_active_character(
+					Vector2i(0, 1)
+				)
 
-    player_cell = target_cell
+			KEY_LEFT, KEY_A:
+				runtime.move_active_character(
+					Vector2i(-1, 0)
+				)
 
-    if player_cell == exit_cell:
-        complete_level()
+			KEY_RIGHT, KEY_D:
+				runtime.move_active_character(
+					Vector2i(1, 0)
+				)
 
-    queue_redraw()
+			KEY_SPACE:
+				runtime.switch_character()
+
+			KEY_R:
+				runtime.return_to_body()
+
+			KEY_ESCAPE:
+				runtime.reset_runtime()
+
+
+func _on_character_switched(_is_shadow: bool) -> void:
+	queue_redraw()
+
+
+func _on_body_moved(cell: Vector2i) -> void:
+	if cell == exit_cell:
+		complete_level()
 
 
 func complete_level() -> void:
-    level_completed = true
-    print("THE FIRST LIGHT - LEVEL COMPLETED")
+	if level_completed:
+		return
+
+	level_completed = true
+	print("AFTER YOU: THE FIRST LIGHT COMPLETED")
 
 
 func reset_level() -> void:
-    player_cell = Vector2i(2, 2)
-    level_completed = false
-    queue_redraw()
+	level_completed = false
+	runtime.reset_runtime()
+	queue_redraw()
